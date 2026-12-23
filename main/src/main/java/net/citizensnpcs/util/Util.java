@@ -415,7 +415,7 @@ public class Util {
 
                 clicker.sendPluginMessage(CitizensAPI.getPlugin(), "BungeeCord", out.toByteArray());
             } else {
-                clicker.chat("/" + interpolatedCommand);
+                clicker.performCommand(interpolatedCommand);
             }
         } catch (Throwable t) {
             t.printStackTrace();
