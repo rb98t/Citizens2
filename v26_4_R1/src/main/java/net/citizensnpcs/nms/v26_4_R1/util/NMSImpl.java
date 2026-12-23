@@ -2838,6 +2838,24 @@ public class NMSImpl implements NMSBridge {
         attr.setBaseValue(value);
     }
 
+    public static CraftEntity getBukkitEntity(Entity entity) {
+        try {
+            CraftEntity bukkitEntity = (CraftEntity) BUKKITENTITY_GETTER.invoke(entity);
+            if (bukkitEntity == null) {
+                synchronized (entity) {
+                    bukkitEntity = (CraftEntity) BUKKITENTITY_GETTER.invoke(entity);
+                    if (bukkitEntity == null) {
+                        bukkitEntity = CraftEntity.getEntity(entity.level().getCraftServer(), entity);
+                        BUKKITENTITY_SETTER.invoke(entity, bukkitEntity);
+                    }
+                }
+            }
+            return bukkitEntity;
+        } catch (Throwable e) {
+            throw new IllegalStateException("unable to access bukkitEntity", e);
+        }
+    }
+
     public static void setBukkitEntity(Entity entity, CraftEntity bukkitEntity) {
         try {
             synchronized (entity) {
@@ -3021,6 +3039,7 @@ public class NMSImpl implements NMSBridge {
             EntityType.HAPPY_GHAST, EntityType.SHULKER, EntityType.PHANTOM);
     private static final MethodHandle BRAIN_SENSORS_GETTER = NMS.getGetter(Brain.class, "sensors");
     private static final MethodHandle BRAIN_SETTER = NMS.getFirstSetter(LivingEntity.class, Brain.class);
+    private static final MethodHandle BUKKITENTITY_GETTER = NMS.getGetter(Entity.class, "bukkitEntity");
     private static final MethodHandle BUKKITENTITY_SETTER = NMS.getSetter(Entity.class, "bukkitEntity");
     private static final MethodHandle CHUNKMAP_UPDATE_PLAYER_STATUS = NMS.getMethodHandle(ChunkMap.class,
             "updatePlayerStatus", true, ServerPlayer.class, boolean.class);

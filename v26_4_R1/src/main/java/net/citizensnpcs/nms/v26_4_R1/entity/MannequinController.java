@@ -133,7 +133,7 @@ public class MannequinController extends MobEntityController {
 
         @Override
         public CraftLivingEntity getBukkitEntity() {
-            return (CraftLivingEntity) super.getBukkitEntity();
+            return (CraftLivingEntity) NMSImpl.getBukkitEntity(this);
         }
 
         @Override
