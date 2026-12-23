@@ -451,7 +451,7 @@ public class NMSImpl implements NMSBridge {
             }
             isAdded.accept(success);
         };
-        if (SpigotUtil.isFoliaServer()) {
+        if (SpigotUtil.isFoliaServer() && !CitizensAPI.getScheduler().isOnOwnerThread(entity.getLocation())) {
             final Location location = entity.getLocation();
             CitizensAPI.getScheduler().runRegionTask(location.getWorld(), location.getBlockX() >> 4,
                     location.getBlockZ() >> 4, task);
@@ -1045,8 +1045,22 @@ public class NMSImpl implements NMSBridge {
 
     @Override
     public boolean isValid(org.bukkit.entity.Entity entity) {
-        Entity handle = getHandle(entity);
-        return handle.valid && handle.isAlive();
+        // Folia: getHandle() asserts the owning region thread, but isValid() is called from
+        // foreign regions (event listeners such as FollowTrait) and from the global save task.
+        // Reading the valid/alive flags racily is fine for a liveness check.
+        if (!(entity instanceof CraftEntity))
+            return false;
+        Entity handle;
+        if (GET_HANDLE_RAW != null) {
+            try {
+                handle = (Entity) GET_HANDLE_RAW.invoke((CraftEntity) entity);
+            } catch (Throwable t) {
+                return false;
+            }
+        } else {
+            handle = ((CraftEntity) entity).getHandle();
+        }
+        return handle != null && handle.valid && handle.isAlive();
     }
 
     @Override
@@ -3054,6 +3068,7 @@ public class NMSImpl implements NMSBridge {
             boolean.class);
     private static final Location FROM_LOCATION = new Location(null, 0, 0, 0);
     private static final MethodHandle GET_BLOCK_STATE;
+    private static final MethodHandle GET_HANDLE_RAW = NMS.getMethodHandle(CraftEntity.class, "getHandleRaw", false);
     private static final EntityDataAccessor<Float> INTERACTION_HEIGHT = NMS.getStaticObject(Interaction.class,
             "DATA_HEIGHT_ID");
     private static final EntityDataAccessor<Float> INTERACTION_WIDTH = NMS.getStaticObject(Interaction.class,
