@@ -67,9 +67,20 @@ import net.citizensnpcs.util.PlayerUpdateTask;
 import net.citizensnpcs.util.Util;
 
 public class CitizensNPC extends AbstractNPC {
+    private final java.util.concurrent.atomic.AtomicBoolean destroying = new java.util.concurrent.atomic.AtomicBoolean(false);
     private EntityController entityController;
     private final CitizensNavigator navigator = new CitizensNavigator(this);
     private int updateCounter = 0;
+
+    @Override
+    public void destroy() {
+        if (!destroying.compareAndSet(false, true)) {
+            return;
+        }
+        synchronized (this) {
+            super.destroy();
+        }
+    }
 
     public CitizensNPC(UUID uuid, int id, String name, EntityController controller, NPCRegistry registry,
             CitizensPlugin plugin) {

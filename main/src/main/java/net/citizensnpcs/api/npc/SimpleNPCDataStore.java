@@ -153,10 +153,10 @@ public class SimpleNPCDataStore implements NPCDataStore {
         T type = null;
         for (T check : values) {
             String name = check.name();
-            if (name.matches(toMatch) || name.equalsIgnoreCase(toMatch)
+            if (name.equalsIgnoreCase(toMatch)
                     || name.replace("_", "").equalsIgnoreCase(toMatch)
                     || name.replace('_', '-').equalsIgnoreCase(toMatch)
-                    || name.replace('_', ' ').equalsIgnoreCase(toMatch) || name.startsWith(toMatch)) {
+                    || name.replace('_', ' ').equalsIgnoreCase(toMatch)) {
                 type = check;
                 break;
             }

@@ -388,7 +388,9 @@ public class EntityHumanNPC extends ServerPlayer implements NPCHolder, Skinnable
             detectEquipmentUpdatesPublic();
         }
         onEffectsRemoved(List.of()); // calls refreshDirtyAttributes
-        Bukkit.getServer().getPluginManager().unsubscribeFromPermission("bukkit.broadcast.user", getBukkitEntity());
+        if (!SpigotUtil.isFoliaServer()) {
+            Bukkit.getServer().getPluginManager().unsubscribeFromPermission("bukkit.broadcast.user", getBukkitEntity());
+        }
         updatePackets(npc.getNavigator().isNavigating());
         npc.update();
         if (NMSImpl.PAPER_PLAYER_MOB_COUNTS != null && npc.shouldRemoveFromPlayerList()) {

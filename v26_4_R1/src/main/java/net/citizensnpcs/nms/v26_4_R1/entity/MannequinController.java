@@ -281,7 +281,7 @@ public class MannequinController extends MobEntityController {
 
         @Override
         public LivingEntity getBukkitEntity() {
-            return (LivingEntity) entity;
+            return this;
         }
 
         @Override

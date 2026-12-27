@@ -11,12 +11,15 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import net.citizensnpcs.Settings.Setting;
+import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.ai.flocking.Flocker;
 import net.citizensnpcs.api.ai.flocking.RadiusNPCFlock;
 import net.citizensnpcs.api.ai.flocking.SeparationBehavior;
 import net.citizensnpcs.api.persistence.Persist;
 import net.citizensnpcs.api.trait.Trait;
 import net.citizensnpcs.api.trait.TraitName;
+import net.citizensnpcs.util.NMS;
+import net.citizensnpcs.api.util.SpigotUtil;
 import net.citizensnpcs.util.Util;
 
 /**
@@ -24,7 +27,7 @@ import net.citizensnpcs.util.Util;
  */
 @TraitName("followtrait")
 public class FollowTrait extends Trait {
-    private Entity entity;
+    private volatile Entity entity;
     private Flocker flock;
     @Persist
     private UUID followingUUID;
@@ -81,7 +84,7 @@ public class FollowTrait extends Trait {
     private void onEntityDamage(EntityDamageByEntityEvent event) {
         // Cheap identity check first: on Folia this listener fires for every damage event on
         // every region, and isActive() touches this NPC's entity, which may live elsewhere.
-        if (protect && entity != null && event.getEntity().equals(entity) && isActive()) {
+        if (protect && entity != null && event.getEntity().equals(entity)) {
             Entity damager = event.getDamager();
             if (event.getEntity() instanceof Projectile) {
                 Projectile projectile = (Projectile) event.getEntity();
@@ -89,7 +92,17 @@ public class FollowTrait extends Trait {
                     damager = (Entity) projectile.getShooter();
                 }
             }
-            npc.getNavigator().setTarget(damager, true);
+            final Entity finalDamager = damager;
+            Runnable setTarget = () -> {
+                if (isActive()) {
+                    npc.getNavigator().setTarget(finalDamager, true);
+                }
+            };
+            if (SpigotUtil.isFoliaServer() && npc.getEntity() != null && !CitizensAPI.getScheduler().isOnOwnerThread(npc.getEntity().getLocation())) {
+                CitizensAPI.getScheduler().checkedRunEntityTask(npc.getEntity(), setTarget);
+            } else {
+                setTarget.run();
+            }
         }
     }
 
@@ -100,11 +113,11 @@ public class FollowTrait extends Trait {
 
     @Override
     public void run() {
-        if (entity == null || !entity.isValid()) {
+        if (entity == null || !NMS.isValid(entity)) {
             if (followingUUID == null)
                 return;
             entity = Bukkit.getPlayer(followingUUID);
-            if (entity == null) {
+            if (entity == null && !SpigotUtil.isFoliaServer()) {
                 entity = Util.getEntity(followingUUID);
             }
             if (entity == null)

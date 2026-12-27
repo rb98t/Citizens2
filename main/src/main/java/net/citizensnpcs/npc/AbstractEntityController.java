@@ -2,6 +2,7 @@ package net.citizensnpcs.npc;
 
 import java.util.function.Consumer;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -50,20 +51,28 @@ public abstract class AbstractEntityController implements EntityController {
     public void remove() {
         if (bukkitEntity == null)
             return;
-        if (bukkitEntity instanceof Player) {
-            // On Folia, removing the player from the world untracks it from the player chunk loader, and
-            // discarding it then tries to untrack it again, which throws
-            if (!SpigotUtil.isFoliaServer()) {
-                NMS.removeFromWorld(bukkitEntity);
-            }
-            NMS.remove(bukkitEntity);
-        } else {
-            bukkitEntity.remove();
-        }
-        bukkitEntity.removeMetadata("NPC", CitizensAPI.getPlugin());
-        bukkitEntity.removeMetadata("NPC-ID", CitizensAPI.getPlugin());
-        bukkitEntity.removeMetadata("NPC-NAME", CitizensAPI.getPlugin());
+        final Entity toRemove = bukkitEntity;
         bukkitEntity = null;
+        Runnable doRemove = () -> {
+            if (toRemove instanceof Player) {
+                // On Folia, removing the player from the world untracks it from the player chunk loader, and
+                // discarding it then tries to untrack it again, which throws
+                if (!SpigotUtil.isFoliaServer()) {
+                    NMS.removeFromWorld(toRemove);
+                }
+                NMS.remove(toRemove);
+            } else {
+                toRemove.remove();
+            }
+            toRemove.removeMetadata("NPC", CitizensAPI.getPlugin());
+            toRemove.removeMetadata("NPC-ID", CitizensAPI.getPlugin());
+            toRemove.removeMetadata("NPC-NAME", CitizensAPI.getPlugin());
+        };
+        if (SpigotUtil.isFoliaServer() && !CitizensAPI.getScheduler().isOnOwnerThread(toRemove.getLocation())) {
+            CitizensAPI.getScheduler().checkedRunEntityTask(toRemove, doRemove);
+        } else {
+            doRemove.run();
+        }
     }
 
     @Override

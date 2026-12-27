@@ -122,7 +122,11 @@ public class NPCCommandSelector extends NumericPrompt {
         if (possible.size() == 1) {
             callback.run(possible.get(0));
         } else if (possible.size() > 1) {
-            NPCCommandSelector.start(callback, (Conversable) sender, possible);
+            if (sender instanceof Conversable) {
+                NPCCommandSelector.start(callback, (Conversable) sender, possible);
+            } else {
+                throw new CommandException("Multiple NPCs match '" + name + "'; specify an NPC ID instead.");
+            }
         }
     }
 }

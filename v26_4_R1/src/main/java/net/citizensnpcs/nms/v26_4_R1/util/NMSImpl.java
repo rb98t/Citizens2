@@ -438,16 +438,20 @@ public class NMSImpl implements NMSBridge {
         Runnable task = () -> {
             Entity handle = getHandle(entity);
             ServerLevel level = (ServerLevel) handle.level();
-            int viewDistance = -1;
-            ChunkMap chunkMap = null;
+            boolean success;
             if (entity instanceof Player) {
-                chunkMap = level.getChunkSource().chunkMap;
-                viewDistance = chunkMap.serverViewDistance;
-                chunkMap.serverViewDistance = -1;
-            }
-            boolean success = level.addFreshEntity(handle, custom);
-            if (chunkMap != null) {
-                chunkMap.serverViewDistance = viewDistance;
+                ChunkMap chunkMap = level.getChunkSource().chunkMap;
+                synchronized (chunkMap) {
+                    int viewDistance = chunkMap.serverViewDistance;
+                    chunkMap.serverViewDistance = -1;
+                    try {
+                        success = level.addFreshEntity(handle, custom);
+                    } finally {
+                        chunkMap.serverViewDistance = viewDistance;
+                    }
+                }
+            } else {
+                success = level.addFreshEntity(handle, custom);
             }
             isAdded.accept(success);
         };
@@ -1775,11 +1779,14 @@ public class NMSImpl implements NMSBridge {
         final DedicatedPlayerList playerList = ((CraftServer) player.getServer()).getHandle();
         final DedicatedServer server = playerList.getServer();
         final ServerOpList opList = playerList.getOps();
-        if (op) {
-            opList.add(new ServerOpListEntry(nai, server.getProfilePermissions(nai), opList.canBypassPlayerLimit(nai)));
-        } else {
-            opList.remove(nai);
+        synchronized (opList) {
+            if (op) {
+                opList.add(new ServerOpListEntry(nai, server.operatorUserPermissions(), opList.canBypassPlayerLimit(nai)));
+            } else {
+                opList.remove(nai);
+            }
         }
+        player.recalculatePermissions();
         playerList.sendPlayerPermissionLevel(playerHandle);
     }
 
@@ -2966,12 +2973,26 @@ public class NMSImpl implements NMSBridge {
         NPC npc = ((NPCHolder) entity).getNPC();
         if (npc == null)
             return null;
+        final Location dest = new Location(transition.newLevel().getWorld(), transition.position().x,
+                transition.position().y, transition.position().z, transition.yRot(), transition.xRot());
+        final Vec3 vel = transition.deltaMovement();
+        final int portalCooldown = entity.portalCooldown;
+        if (SpigotUtil.isFoliaServer()) {
+            npc.despawn(DespawnReason.PENDING_RESPAWN);
+            CitizensAPI.getScheduler().runRegionTask(dest.getWorld(), dest.getBlockX() >> 4, dest.getBlockZ() >> 4, () -> {
+                if (npc.spawn(dest) && npc.getEntity() != null) {
+                    Entity h = ((CraftEntity) npc.getEntity()).getHandle();
+                    h.setDeltaMovement(vel);
+                    h.portalCooldown = portalCooldown;
+                }
+            });
+            return null;
+        }
         npc.despawn(DespawnReason.PENDING_RESPAWN);
-        npc.spawn(new Location(transition.newLevel().getWorld(), transition.position().x, transition.position().y,
-                transition.position().z, transition.yRot(), transition.xRot()));
+        npc.spawn(dest);
         Entity handle = ((CraftEntity) npc.getEntity()).getHandle();
-        handle.setDeltaMovement(transition.deltaMovement());
-        handle.portalCooldown = entity.portalCooldown;
+        handle.setDeltaMovement(vel);
+        handle.portalCooldown = portalCooldown;
         return handle;
     }
 

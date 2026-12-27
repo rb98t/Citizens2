@@ -99,8 +99,9 @@ public class CitizensEntityTracker extends ChunkMap.TrackedEntity {
     @Override
     public void removePlayer(final ServerPlayer entityplayer) {
         if (SpigotUtil.isFoliaServer()) {
-            CitizensAPI.getScheduler().checkedRunEntityTask(entityplayer.getBukkitEntity(),
-                    () -> CitizensEntityTracker.super.removePlayer(entityplayer));
+            synchronized (this) {
+                super.removePlayer(entityplayer);
+            }
         } else {
             super.removePlayer(entityplayer);
         }
@@ -141,11 +142,18 @@ public class CitizensEntityTracker extends ChunkMap.TrackedEntity {
 
         CitizensAPI.getScheduler().checkedRunEntityTask(entityplayer.getBukkitEntity(), () -> {
             try {
-                if (tracker.isRemoved() || isUpdateCancelled(((NPCHolder) tracker).getNPC(), entityplayer,
-                        !seenBy.contains(entityplayer.connection)))
+                if (tracker.isRemoved())
                     return;
-
-                super.updatePlayer(entityplayer);
+                synchronized (this) {
+                    boolean seen = seenBy.contains(entityplayer.connection);
+                    if (isUpdateCancelled(((NPCHolder) tracker).getNPC(), entityplayer, !seen)) {
+                        if (seen) {
+                            super.removePlayer(entityplayer);
+                        }
+                        return;
+                    }
+                    super.updatePlayer(entityplayer);
+                }
             } finally {
                 foliaPendingUpdates.remove(playerId);
             }
