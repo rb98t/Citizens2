@@ -4,9 +4,9 @@ import org.bukkit.DyeColor;
 import org.bukkit.entity.Sheep;
 import org.bukkit.event.entity.SheepDyeWoolEvent;
 
+import org.bukkit.event.EventHandler;
 import net.citizensnpcs.api.exception.NPCLoadException;
 import net.citizensnpcs.api.trait.Trait;
-import net.citizensnpcs.api.trait.TraitEventHandler;
 import net.citizensnpcs.api.trait.TraitName;
 import net.citizensnpcs.api.util.DataKey;
 
@@ -37,9 +37,11 @@ public class WoolColor extends Trait {
         }
     }
 
-    @TraitEventHandler
-    private void onSheepDyeWool(SheepDyeWoolEvent event) {
-        event.setCancelled(true);
+    @EventHandler
+    public void onSheepDyeWool(SheepDyeWoolEvent event) {
+        if (npc != null && npc.isSpawned() && event.getEntity().equals(npc.getEntity())) {
+            event.setCancelled(true);
+        }
     }
 
     @Override
